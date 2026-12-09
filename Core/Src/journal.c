@@ -119,7 +119,13 @@ journal_status_code journalCheckpoint(uint32_t pulseTotal) {
 	return journalCommit(&entry);
 }
 
-
+bool getJournal(journal_entry* entry) {
+	if (latestEntry != -1) {
+		*entry = latestRecord;
+		return true;
+	}
+	return false;
+}
 
 
 

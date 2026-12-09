@@ -9,6 +9,7 @@
 #define INC_JOURNAL_H_
 
 #include <stdint.h>
+#include <stdbool.h>
 
 #define JOURNAL_V	1U
 #define JOURNAL_SLOT_A				0x0000U
@@ -37,5 +38,6 @@ typedef enum {
 journal_status_code journalRetrieve(uint32_t* pulseTotal);
 journal_status_code journalInit(void);
 journal_status_code journalCheckpoint(uint32_t pulseTotal);
+bool getJournal(journal_entry* entry);
 
 #endif /* INC_JOURNAL_H_ */

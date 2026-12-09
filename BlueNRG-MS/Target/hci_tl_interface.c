@@ -253,7 +253,7 @@ void hci_tl_lowlevel_init(void)
   HAL_NVIC_EnableIRQ(EXTI0_IRQn);
 
   /* USER CODE BEGIN hci_tl_lowlevel_init 3 */
-  HAL_NVIC_SetPriority(EXTI0_IRQn, 1, 0);
+
   /* USER CODE END hci_tl_lowlevel_init 3 */
 
 }

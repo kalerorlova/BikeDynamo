@@ -9,8 +9,10 @@
 #include "spi.h"
 #include "fram_mb85rs64.h"
 #include "pulse.h"
+#include "usart.h"
 #include "journal.h"
 #include "sleepModes.h"
+#include "bluenrg_conn.h"
 #include <stdio.h>
 
 // Checkpoint and sleep configurations
@@ -25,6 +27,7 @@
 #define JOURNAL_RECOVERY_RETRY 		1000U
 #define CHECKPOINT_RETRY			100U
 #define DIAG_PRINT_TIME				1000U
+#define BLE_PERIOD					60U
 
 static app_state app_st;
 static uint32_t recoveredPulses = 0;
@@ -35,10 +38,18 @@ static uint32_t committedPulses = 0;
 static uint32_t diagTime = 0;
 static uint32_t retryTime = 0;
 
+static uint32_t pulsesPrev = 0;
+
+static uint32_t ble_sync = 0;
 
 int __io_putchar(int ch)			// print
 {
-    ITM_SendChar((uint32_t)ch);   // SWO -> SWV ITM Data Console
+    //ITM_SendChar((uint32_t)ch);   // SWO -> SWV ITM Data Console
+	if (ch == '\n') {				// fix not printing
+			uint8_t cr = '\r';
+			HAL_UART_Transmit(&huart2, &cr, 1, 10);     // carriage return: back to column 0
+		}
+	HAL_UART_Transmit(&huart2, (uint8_t*) &ch, 1, 10);   // USART2 → ST-LINK virtual COM port
     return ch;
 }
 
@@ -113,9 +124,11 @@ static void checkpoint(uint32_t pulses) {
 void appInit(void) {
 	pulseInit();
 	fram_status_code st = framInit(&hspi2);
+	bleInit();
 	//printf("init st=%d\n", st);
 	if (st != FRAM_OK) app_st = APP_FRAM_ERR;		// retryInit, should be redundant
 	retrieveData();
+	pulsesPrev = getPulseCount();
 }
 
 void appLoop(void) {
@@ -128,6 +141,10 @@ void appLoop(void) {
 	}*/
 	uint32_t currentTime = HAL_GetTick();
 	uint32_t pulses = getPulseCount();
+	if (pulsesPrev != pulses) {
+		pulsesPrev = pulses;
+		printf("Pulse registered, %lu\n", pulses);
+	}
 	switch(app_st) {
 	case APP_FRAM_ERR:
 		if (currentTime - retryTime >= JOURNAL_RECOVERY_RETRY) {
@@ -147,9 +164,16 @@ void appLoop(void) {
 		if (pulseTotal - committedPulses >= CHECKPOINT_CONST) checkpoint(pulseTotal);
 		break;
 	}
+	if ((currentTime / 1000) + 1 - ble_sync >= BLE_PERIOD) {			// change
+		ble_sync = currentTime / 1000 + 1;
+		setAdvertising();
+	}
+	bleProcess();
 	if (HAL_GetTick() - diagTime >= DIAG_PRINT_TIME) {
 		diagTime = HAL_GetTick();
 		diagHallToSWV();
 	}
-	gotoSleep(pulses);
+	if (!bleOn()) {				// SPI doesn't function when the MCU is in the Stop mode
+		gotoSleep(pulses);
+	}
 }

@@ -37,9 +37,11 @@ void diagHallToSWV(void) {
 	uint32_t numPulses = getPulseCount();
 	uint64_t dist = getDistance(numPulses);
 	uint32_t t = getStartupTime();
+	/*
 	printf("Pulse diagnostics: pulsesCaptured = %lu, distance = %lu.%03lu m, startup at %lu ms\n",
 			(unsigned long) numPulses, (unsigned long) (dist / 1000U),
 			(unsigned long) (dist % 1000U), (unsigned long) t);
+			*/
 }
 
 

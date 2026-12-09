@@ -34,7 +34,7 @@
 #define BLE_ADV_INT_MAX		0x0320		// 500ms``(x0.625)
 #define BLE_TX_POWER_LEVEL	4U			// Radio power in Db, configurable
 
-#define BLE_TIMEOUT			50000U
+#define BLE_TIMEOUT			5000U
 
 #define UUID_BASE(x) {0xd1,0x18,0x5a,0x9b,0x92,0xe0,0x55,0x9a, 0x27,0x45,0x56,0xd3,(x),0xc5,0x85,0x22}
 static const uint8_t SERV_UUID[16]     = UUID_BASE(0x91);
@@ -77,7 +77,7 @@ static void user_notify(void* pData) {
 		evt_disconn_complete* evDC = (void*)event_pckt->data;
 		ble_uplink = false;
 		ble_disconnected = true;
-		BLE_LOG("BLE: disconnected, reason 0x%02X\n", evDC->reason);
+		//BLE_LOG("BLE: disconnected, reason 0x%02X\n", evDC->reason);
 		ble_st = BLE_SLEEP;
 		break;
 	}
@@ -90,10 +90,10 @@ static void user_notify(void* pData) {
 				ble_uplink = true;
 				ble_hConn = cc->handle;
 				ble_connected = true;
-				BLE_LOG("BLE: connected, handle 0x%04X\n", ble_hConn);
+				//BLE_LOG("BLE: connected, handle 0x%04X\n", ble_hConn);
 			}
 			else {
-				BLE_LOG("BLE: connection attempt failed, status 0x%02X\n", cc->status);
+				//BLE_LOG("BLE: connection attempt failed, status 0x%02X\n", cc->status);
 			}
 		}
 		break;
@@ -125,23 +125,24 @@ int bleInit(void) {
 
 	hci_init(user_notify, NULL);	// set event callback
 	if (getBlueNRGVersion(&hwVersion, &fwVersion)) {
-		BLE_LOG("BLE: Radio chip connection failed");
+		//BLE_LOG("BLE: Radio chip connection failed");
 		return 1;
 	}
-	BLE_LOG("HW: %d\n FW: %04X\n", hwVersion, fwVersion);
+	//BLE_LOG("HW: %d\n FW: %04X\n", hwVersion, fwVersion);
 	hci_reset();
 	HAL_Delay(100);
 
 	// look for this address in nRF connect
 	ret = aci_hal_read_config_data(CONFIG_DATA_RANDOM_ADDRESS, 6, &bdaddr_len_out, bdaddr);
+	/*
 	if (ret) BLE_LOG("BLE: Read static random address failed\n");
 	else BLE_LOG("BLE: address %02X:%02X:%02X:%02X:%02X:%02X\n", // MSB first
                 bdaddr[5], bdaddr[4], bdaddr[3], bdaddr[2], bdaddr[1], bdaddr[0]);
-
+	*/
 	// GATT init
 	ret = aci_gatt_init();
 	if (ret) {
-		BLE_LOG("BLE: Gatt init failed\n");
+		//BLE_LOG("BLE: Gatt init failed\n");
 		return 1;
 	}
 
@@ -149,18 +150,18 @@ int bleInit(void) {
 	ret = aci_gap_init_IDB05A1(GAP_PERIPHERAL_ROLE_IDB05A1, 0, sizeof(name) - 1,
 				&hGapService, &hDevName, &hAppearanceChar);
 	if (ret) {
-		BLE_LOG("BLE: Gap init failed\n");
+		//BLE_LOG("BLE: Gap init failed\n");
 		return 1;
 	}
 
 	// Rename device for visibility in nRF
 	ret = aci_gatt_update_char_value(hGapService, hDevName, 0, sizeof(name) - 1, (uint8_t*) name);
-	if (ret) BLE_LOG("BLE: Device rename failed\n");
+	if (ret) //BLE_LOG("BLE: Device rename failed\n");
 
 	// Register service
 	ret = aci_gatt_add_serv(UUID_TYPE_128, SERV_UUID, PRIMARY_SERVICE, 7, &hGattserv);
 	if (ret) {
-		BLE_LOG("BLE: Add service failed\n");
+		//BLE_LOG("BLE: Add service failed\n");
 		return 1;
 	}
 
@@ -169,7 +170,7 @@ int bleInit(void) {
 				CHAR_PROP_READ, ATTR_PERMISSION_NONE,
 				GATT_DONT_NOTIFY_EVENTS, 16, 0, &hGattJEntry);
 	if (ret) {
-		BLE_LOG("BLE: Add snapshot characteristic failed\n");
+		//BLE_LOG("BLE: Add snapshot characteristic failed\n");
 		return 1;
 	}
 
@@ -178,13 +179,13 @@ int bleInit(void) {
 	                          CHAR_PROP_WRITE | CHAR_PROP_WRITE_WITHOUT_RESP, ATTR_PERMISSION_NONE,
 	                          GATT_NOTIFY_ATTRIBUTE_WRITE, 16, 1, &ble_ackNum);
 	if (ret) {
-		BLE_LOG("BLE: Add ack characteristics failed\n");
+		//BLE_LOG("BLE: Add ack characteristics failed\n");
 		return 1;
 	}
 
 	ret = aci_hal_set_tx_power_level(1,BLE_TX_POWER_LEVEL);
 	ble_st = BLE_SLEEP;
-	BLE_LOG("BLE: init successful\n");
+	//BLE_LOG("BLE: init successful\n");
 	return 0;
 }
 
@@ -195,11 +196,11 @@ static void advertise() {
 	//}
 	journal_entry entry;
 	if (!getJournal(&entry)) {
-		BLE_LOG("BLE: cannot get journal for advertising\n");
+		//BLE_LOG("BLE: cannot get journal for advertising\n");
 		return;
 	}
 	if (aci_gatt_update_char_value(hGattserv, hGattJEntry, 0, sizeof(journal_entry), (uint8_t*)&entry)) {
-		BLE_LOG("BLE: could not copy journal to the packet\n");
+		//BLE_LOG("BLE: could not copy journal to the packet\n");
 		return;
 	}
 	memcpy(chip_ackData, &entry.checksum, BLE_ACKLEN);
@@ -209,7 +210,7 @@ static void advertise() {
 	int ret = aci_gap_set_discoverable(ADV_IND, BLE_ADV_INT_MIN, BLE_ADV_INT_MAX, STATIC_RANDOM_ADDR,
 			NO_WHITE_LIST_USE, sizeof ADV_NAME, ADV_NAME, 0, NULL, 0, 0);
 	if (ret) {
-		BLE_LOG("BLE: Cannot set the device as discoverable, err 0x%02X, st=%d\n", ret, ble_st);
+		//BLE_LOG("BLE: Cannot set the device as discoverable, err 0x%02X, st=%d\n", ret, ble_st);
 		return;
 	}
 	//ble_advBegin = continueAdv ? ble_advBegin : HAL_GetTick();
@@ -245,9 +246,9 @@ void bleProcess(void) {
 		}
 		else if (HAL_GetTick() - ble_advBegin >= BLE_TIMEOUT) {
 			tBleStatus r = aci_gap_set_non_discoverable();
-			if (r) BLE_LOG("BLE: stop advertising failed, err 0x%02X\n", r);
+			//if (r) BLE_LOG("BLE: stop advertising failed, err 0x%02X\n", r);
 			ble_st = BLE_SLEEP;
-			BLE_LOG("BLE: failed to connect to the phone\n");
+			//BLE_LOG("BLE: failed to connect to the phone\n");
 		}
 		break;
 	}
@@ -255,17 +256,17 @@ void bleProcess(void) {
 		if (ble_ack) {				// wait for the ACK
 			ble_ack = false;
 			if (memcmp(ble_ackData, chip_ackData, BLE_ACKLEN) == 0) {
-				BLE_LOG("BLE: received ACK from the phone\n");
+				//BLE_LOG("BLE: received ACK from the phone\n");
 				disconnect();
 			}
 			else {
-				BLE_LOG("BLE: sent data successfully, no correct ACK - waiting\n");
+				//BLE_LOG("BLE: sent data successfully, no correct ACK - waiting\n");
 				//continueAdv = true;
 				//advertise();
 			}
 		}
 		else if (HAL_GetTick() - ble_advBegin >= BLE_TIMEOUT) {
-			BLE_LOG("BLE: waited for the worms\n");
+			//BLE_LOG("BLE: waited for the worms\n");
 			disconnect();
 		}
 		break;

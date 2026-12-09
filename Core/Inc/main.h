@@ -60,6 +60,9 @@ void Error_Handler(void);
 /* Private defines -----------------------------------------------------------*/
 #define B1_Pin GPIO_PIN_13
 #define B1_GPIO_Port GPIOC
+#define LOWPWR_Pin GPIO_PIN_1
+#define LOWPWR_GPIO_Port GPIOC
+#define LOWPWR_EXTI_IRQn EXTI1_IRQn
 #define BLE_IRQ_Pin GPIO_PIN_0
 #define BLE_IRQ_GPIO_Port GPIOA
 #define BLE_IRQ_EXTI_IRQn EXTI0_IRQn

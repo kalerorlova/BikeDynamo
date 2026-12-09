@@ -29,6 +29,9 @@
 #define DIAG_PRINT_TIME				1000U
 #define BLE_PERIOD					60U
 
+static volatile bool powerLow = false;
+static bool powerLowStatic = false;
+
 static app_state app_st;
 static uint32_t recoveredPulses = 0;
 static uint32_t initPulses = 0;
@@ -51,6 +54,18 @@ int __io_putchar(int ch)			// print
 		}
 	HAL_UART_Transmit(&huart2, (uint8_t*) &ch, 1, 10);   // USART2 → ST-LINK virtual COM port
     return ch;
+}
+
+void appPowerThreshold(void) {
+	powerLow = (HAL_GPIO_ReadPin(LOWPWR_GPIO_Port, LOWPWR_Pin) == GPIO_PIN_SET) ? 1 : 0;
+}
+
+bool getPowerLow(void) {
+	return powerLowStatic;
+}
+
+bool getPowerLowLive(void) {
+	return powerLow;
 }
 
 void testPersistence() {
@@ -81,22 +96,22 @@ void testPersistence() {
 static void retrieveData(void) {
 	journal_status_code st = journalRetrieve(&recoveredPulses);
 	if (st == JOURNAL_OK) {
-		printf("APP: safe journal recovery of %lu pulses\n", (unsigned long) recoveredPulses);
+		//printf("APP: safe journal recovery of %lu pulses\n", (unsigned long) recoveredPulses);
 		committedPulses = recoveredPulses;
 		initPulses = getPulseCount();
 		pulseOnBegin = recoveredPulses + initPulses;
 		app_st = APP_OK;
 	}
 	else if (st == JOURNAL_INIT_ERR) {
-		printf("APP: no valid record, re-initializing the journal\n");
+		//printf("APP: no valid record, re-initializing the journal\n");
 		app_st = APP_INIT_ERR;
 		st = journalInit();
 		if (st != JOURNAL_OK) {
-			printf("APP: journal init failed to a FRAM error\n");
+			//printf("APP: journal init failed to a FRAM error\n");
 			app_st = APP_FRAM_ERR;
 		}
 		else {
-			printf("APP: safe journal recovery of %lu pulses\n", (unsigned long) recoveredPulses);
+			//printf("APP: safe journal recovery of %lu pulses\n", (unsigned long) recoveredPulses);
 			committedPulses = recoveredPulses;
 			initPulses = getPulseCount();
 			pulseOnBegin = recoveredPulses + initPulses;
@@ -104,7 +119,7 @@ static void retrieveData(void) {
 		}
 	}
 	else {
-		printf("APP: journal recovery failed to a FRAM error\n");
+		//printf("APP: journal recovery failed to a FRAM error\n");
 		app_st = APP_FRAM_ERR;
 	}
 }
@@ -116,12 +131,13 @@ static void checkpoint(uint32_t pulses) {
 		app_st = APP_OK;
 	}
 	else {
-		printf("APP: checkpoint failed\n");
+		//printf("APP: checkpoint failed\n");
 		app_st = APP_CHECKPOINT_ERR;
 	}
 }
 
 void appInit(void) {
+	powerLow = (HAL_GPIO_ReadPin(LOWPWR_GPIO_Port, LOWPWR_Pin) == GPIO_PIN_SET) ? 1 : 0;
 	pulseInit();
 	fram_status_code st = framInit(&hspi2);
 	bleInit();
@@ -141,9 +157,17 @@ void appLoop(void) {
 	}*/
 	uint32_t currentTime = HAL_GetTick();
 	uint32_t pulses = getPulseCount();
+	powerLowStatic = powerLow;
+	if (powerLowStatic) {
+		bleTerminate();
+		pulseTotal = pulseOnBegin + pulses - initPulses;
+		if (pulseTotal != committedPulses) checkpoint(pulseTotal);
+		gotoSleep(pulses);
+		return;
+	}
 	if (pulsesPrev != pulses) {
 		pulsesPrev = pulses;
-		printf("Pulse registered, %lu\n", pulses);
+		//printf("Pulse registered, %lu\n", pulses);
 	}
 	switch(app_st) {
 	case APP_FRAM_ERR:

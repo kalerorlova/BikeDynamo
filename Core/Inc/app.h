@@ -5,6 +5,8 @@
  *      Author: Lera
  */
 
+#include <stdbool.h>
+
 #ifndef INC_APP_H_
 #define INC_APP_H_
 
@@ -23,5 +25,8 @@ typedef enum {
 
 void appInit(void);
 void appLoop(void);
+void appPowerThreshold(void);
+bool getPowerLow(void);
+bool getPowerLowLive(void);
 
 #endif /* INC_APP_H_ */

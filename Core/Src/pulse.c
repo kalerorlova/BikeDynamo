@@ -8,6 +8,7 @@
 #include "pulse.h"
 #include <stdio.h>
 #include "main.h"
+#include "app.h"
 
 static volatile uint32_t pulseCount;
 static uint32_t startupTime;
@@ -27,6 +28,7 @@ void pulseInit(void) {
 // IRQ callback
 void HAL_GPIO_EXTI_Callback(uint16_t gpioPin) {
 	if (gpioPin == HALSENS_IRQ_Pin) onPulse();
+	else if (gpioPin == LOWPWR_Pin) appPowerThreshold();
 }
 
 uint32_t getPulseCount(void) { return pulseCount; }
